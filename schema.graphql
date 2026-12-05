@@ -1,0 +1,64 @@
+enum WorkoutStatus {
+  PLANNED
+  COMPLETED
+}
+
+type Exercise {
+  id: ID!
+  name: String!
+  group: String!
+}
+
+type Metrics {
+  sets: Int!
+  reps: Int!
+  weight: Float!
+}
+
+type WorkoutExercise {
+  exercise: Exercise!
+  planned: Metrics!
+  actual: Metrics
+}
+
+type Workout {
+  id: ID!
+  title: String!
+  date: String!
+  status: WorkoutStatus!
+  exercises: [WorkoutExercise!]!
+}
+
+input MetricsInput {
+  sets: Int!
+  reps: Int!
+  weight: Float!
+}
+
+input PlannedExerciseInput {
+  exerciseId: ID!
+  planned: MetricsInput!
+}
+
+input WorkoutInput {
+  title: String!
+  date: String!
+  exercises: [PlannedExerciseInput!]!
+}
+
+input ResultInput {
+  exerciseId: ID!
+  actual: MetricsInput!
+}
+
+type Query {
+  exercises: [Exercise!]!
+  workouts(status: WorkoutStatus): [Workout!]!
+}
+
+type Mutation {
+  createWorkout(input: WorkoutInput!): Workout!
+  updateWorkout(id: ID!, input: WorkoutInput!): Workout!
+  completeWorkout(id: ID!, results: [ResultInput!]!): Workout!
+  deleteWorkout(id: ID!): Boolean!
+}

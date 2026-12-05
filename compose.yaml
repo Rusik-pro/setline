@@ -1,0 +1,67 @@
+x-app: &app
+  image: fitness-diary:local
+  build: .
+
+services:
+  mongo:
+    image: mongo:8.0
+    volumes:
+      - fitness-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ ping: 1 }).ok === 1 ? quit(0) : quit(1)"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
+  catalog:
+    <<: *app
+    command: ["node", "dist/catalog.js"]
+    environment:
+      MONGO_URL: mongodb://mongo:27017/fitness_catalog
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 4s
+      retries: 15
+
+  workouts:
+    <<: *app
+    command: ["node", "dist/workouts.js"]
+    environment:
+      MONGO_URL: mongodb://mongo:27017/fitness_workouts
+      CATALOG_URL: http://catalog:3000
+    depends_on:
+      mongo:
+        condition: service_healthy
+      catalog:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 4s
+      retries: 15
+
+  gateway:
+    <<: *app
+    environment:
+      CATALOG_URL: http://catalog:3000
+      WORKOUTS_URL: http://workouts:3000
+    depends_on:
+      catalog:
+        condition: service_healthy
+      workouts:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${FITNESS_PORT:-8080}:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 4s
+      retries: 15
+
+volumes:
+  fitness-data:
